@@ -13,9 +13,9 @@ currently this is WIP. More notes written down than real documentation
 - View-model types (`PersonPageModel`, `PersonTableModel`, `PersonDetailModel`, ...) are hand-written
   Java records/classes under `src/main/java/org/svenehrke/demo/inbound/web/`, and are the single
   source of truth.
-  - Controllers create these Java records, serialize them to JSON and pass them via GraalVM to JS.\
-    Passing VMs via JSON is much more efficient and easier than passing Java objects: easy to produce
-    in Java, easy and cheap to deserialize in JS.
+  - Controllers create these Java records and return them wrapped in `UiResponse(route, vm)`;
+    Spring MVC + Jackson serialize that to the `{ "route": "...", "vm": { ... } }` JSON envelope.
+    The browser (`hono` htmx extension) deserializes it and runs the matching hono template.
 - The `cz.habarta.typescript-generator` Maven plugin (bound to `process-classes` in `pom.xml`) scans
   `org.svenehrke.demo.inbound.**.*Model` / `*VM` and also the enums `JTSPersonRouteName` and
   `JTSPersonEventName`, and generates matching TS interfaces + union types into\
@@ -36,68 +36,65 @@ currently this is WIP. More notes written down than real documentation
   hand-synced. Needs `gmavenplus` 5.1.0 + `org.apache.groovy:groovy` 5.1.1 (older Groovy can't parse
   JDK 25 class files).
 
-### Generate JS for GraalVM (hono/html templates)
+### Generate the browser bundle (hono/html templates)
 
 - The `.ts` components render HTML with hono's `html` tagged-template function
   (`import {html} from "hono/html"`), not with JSX. Each component is a plain function
   `(vm: SomeModel): HtmlResult => html`...`` where `HtmlResult = ReturnType<typeof html>`
-  (see `route-types.ts`). These files used to be `.tsx` (JSX) — since the conversion they contain
-  no JSX and are plain `.ts`; `tsconfig.json` no longer sets `jsx` / `jsxImportSource`.
+  (see `route-types.ts`). `tsconfig.json` sets no `jsx` / `jsxImportSource`.
 - started by invoking `npm run build`...
 - ... which runs:\
-`npx esbuild src/main/java/org/svenehrke/demo/inbound/web/render.ts --bundle --platform=neutral --format=cjs --outfile=target/classes/graaljs/ssr.js`
-- This means a single JS file (`ssr.js`) is generated from the `.ts` files to be used from Java via GraalVM.
-- `render.ts` exports a single `render(route, vmJson)` entry function. It doesn't dispatch itself —
-  it looks `route` up in `routes.ts`'s `personRoutes` map and calls that entry's `render(vm)`:
-````JS
+`esbuild src/main/java/org/svenehrke/demo/inbound/web/hx-hono.ts --bundle --platform=browser --format=iife --outfile=src/main/resources/static/js/hono/hx-hono.js`
+- A single browser IIFE (`static/js/hono/hx-hono.js`, git-ignored) is produced from the `.ts` files
+  and served at `/js/hono/hx-hono.js`. It is **not** run in the JVM — there is no GraalVM anymore.
+- **`hx-hono.ts`** is the esbuild entry: it imports the local `render` and calls
+  `htmx.registerExtension("hono", …)` with two hooks —
+  `htmx_config_request` (force `Accept: application/json, text/html;q=0.9` so Spring's content
+  negotiation doesn't 406 the JSON-only `/uiroute/*`) and `htmx_after_request`
+  (`JSON.parse(ctx.text)` → `{ route, vm }`, then `ctx.text = render(route, vm)` before the swap).
+- **`render.ts`** doesn't dispatch itself — it looks `route` up in `routes.ts`'s `personRoutes` map
+  and calls that entry's `render(vm)`:
+````ts
 import {html} from 'hono/html';
 import {personRoutes} from "./routes";
 import {RouteDefinition} from "./route-types";
 
-export function render(route: string, vmJson: string): string {
-  const routeDefinitions: Record<string, RouteDefinition> = { ...personRoutes };
-  const routeDefinition = routeDefinitions[route];
-  if (routeDefinition) {
-    const vm = JSON.parse(vmJson);
-    return String(routeDefinition.render(vm));
-  } else {
-    return String(html`<div>ROUTE '${route}' NOT FOUND</div>`);
-  }
-}
-````
-````Java
-@GetMapping("/uiroute/{name}")
-public String uiroute(@PathVariable String name, @RequestParam(required = false) Long id) {
-  var vm = /* build the *Model for this route */;
-  return renderer.render(name, vm);
+export function render(route: string, vm: unknown): string {
+  const defs = personRoutes as Record<string, RouteDefinition>;
+  const def = defs[route];
+  return String(def ? def.render(vm) : html`<div>ROUTE '${route}' NOT FOUND</div>`);
 }
 ````
 - **Why the `String(...)` at the boundary matters:** the per-route `render` functions return
-  `HtmlResult` (a boxed `HtmlEscapedString`, possibly a `Promise`), but `JsxRenderer.java` calls
-  `result.asString()` on whatever this function returns, which only works on a primitive JS string.
-  `render.ts`'s header comment has the full explanation (boxed-String unboxing, the union collapse,
-  hono's stringify phase). Rule of thumb: `HtmlResult` everywhere inside the components, stringify
-  exactly once in `render.ts`.
+  `HtmlResult` (a boxed `HtmlEscapedString`, possibly a `Promise`). `String(...)` collapses that
+  union to a primitive and runs hono's stringify phase (resolving deferred escaping callbacks).
+  Rule of thumb: `HtmlResult` everywhere inside the components, stringify exactly once in `render.ts`.
 - Adding a new route means: add the `JTSPersonRouteName` value (Java enum, regenerated into
   `vm-types.d.ts`), wire it into `PersonUIController.java`, and add its entry to `personRoutes` in
   `routes.ts` (the `satisfies Record<JTSPersonRouteName, RouteDefinition>` makes a missing entry a
   type error).
 
-#### `.tsx` -> `.ts` (done)
+#### dev vs. prod build (minification)
 
-The web layer used JSX until the `hono/html` conversion; afterwards no file under
-`src/main/java/org/svenehrke/demo/inbound/web/` contained JSX, so all of them were renamed `.tsx` ->
-`.ts`. Changed at the same time: `package.json` `build` script (`render.ts`), `watch.ts` (now
-filters `.endsWith(".ts")`, so it also rebuilds on `route-types.ts` edits, which it ignored
-before), and `tsconfig.json` (dropped the now-dead `jsx` / `jsxImportSource` options).
+- `npm run build` — readable output. Used by `watch` and the Playwright `webServer`.
+- `npm run build:prod` — reuses `build` and adds `--minify` (~12 KB → ~7.5 KB, ~2.5 KB gzipped).
+  `esbuild --minify` is safe here: it does **not** rename object-literal keys or string literals,
+  so `registerExtension("hono", …)` and the hook names `htmx_config_request` / `htmx_after_request`
+  survive verbatim, and the template-literal HTML is untouched.
+- `mvn package` only *copies* the current `hx-hono.js` into `target/classes/static/…` — nothing in
+  the Maven build regenerates it. So the release flow is
+  `npm run build:prod && mvn package -DskipTests`; the `Dockerfile`'s frontend stage runs
+  `build:prod`.
+- Plain **JDK 21+** is enough — no GraalVM JDK.
 
 ### Live reload for the browser
 During development the browser should automatically refresh when one of the .ts files is changed.
 
-This is achieved by using a SSE connection (see `DevReloadSSE.java`) which will
-be triggered by `JsBundleWatcher` whenever the `ssr.js` bundle changed.
+This is achieved by using a SSE connection (see `DevReloadSSE.java`) which is
+triggered by `JsBundleWatcher` whenever the `hx-hono.js` bundle changes. There is no server-side JS
+engine, so the watcher only calls `devReloadSSE.broadcastReload()` — nothing to re-init.
 
-`layout.ts` with `dev.js` then listens to these SSE events:
+`static/index.html` loads `dev.js`, which listens to those SSE events:
 ````js
 new EventSource("/dev-reload")
   .addEventListener("reload", () => {
@@ -109,10 +106,13 @@ new EventSource("/dev-reload")
 
 Note: `spring-boot-devtools` is still used for JVM-level restart-on-change (see
 `application-dev.properties`), but its own browser livereload feature is disabled
-(`spring.devtools.livereload.enabled=false`) since it is superseded by the SSE
-mechanism above, which reloads precisely when `ssr.js` changes instead of on every
-classpath change.
-(the last one can also be replaced by dedicated browser extensions)
+(`spring.devtools.livereload.enabled=false`) since it is superseded by the SSE mechanism above.
+`spring.devtools.restart.exclude=static/js/hono/**` keeps an IDE copying the rebuilt bundle onto
+the classpath from triggering a full JVM restart.
+
+⚠ Browsers HTTP-cache `hx-hono.js` aggressively. After a manual `npm run build`, a plain refresh may
+still serve the stale script — hard-reload (Ctrl+Shift+R). Playwright is unaffected (fresh context
+per run).
 
 ## 2026-07-26
 

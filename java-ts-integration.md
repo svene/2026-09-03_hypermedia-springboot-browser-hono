@@ -4,8 +4,12 @@
 
 This application has two runtime contexts that both need to know about the same things:
 
-- **Java (Spring)** — handles HTTP requests, maps URL patterns to controller methods, queries the database, builds view models as Java records, renders HTML by calling GraalVM
-- **TypeScript/JSX (Hono)** — renders HTML using JSX components, generates links and HTMX action URLs in templates, deserializes view models from JSON
+- **Java (Spring)** — handles HTTP requests, maps URL patterns to controller methods, queries the database, builds view models as Java records, and returns the `{route, vm}` JSON envelope
+- **TypeScript (hono/html)** — running **in the browser** (via the `hono` htmx 4 extension): deserializes the envelope, runs the matching `html` template, and generates links and htmx action URLs in those templates
+
+> Note: an earlier variant ran the templates server-side inside GraalVM Polyglot. That is gone —
+> the Java↔JS boundary is now just an HTTP response body. The codegen direction below (Java is the
+> source of truth, the TS side is generated) is unchanged.
 
 Without coordination, URL strings and data shapes are duplicated across both sides. A typo in one place, or a field added to a view model on one side but not the other, causes silent bugs that are hard to trace: a 404 from a mismatched URL, or a `undefined` field in a JSX template from a missing record property.
 
@@ -27,9 +31,9 @@ Parameterized URLs like `/person/{id}/details` are used in both contexts:
 
 ### 2. View Models (VMs)
 
-Each controller action builds a view model Java record, serializes it to JSON, and passes it across the GraalVM boundary to the JSX renderer. The JSX component on the other side deserializes that JSON and uses the fields.
+Each controller action builds a view model Java record and returns it wrapped in `UiResponse(route, vm)`; Spring MVC + Jackson serialize that to the `{ "route": "...", "vm": { ... } }` JSON envelope. The browser deserializes it and the hono template on the other side uses the fields.
 
-If the Java record has a field `firstName` but the JSX template accesses `vm.first_name`, the render silently produces an empty value. Both sides must use exactly the same field names and types.
+If the Java record has a field `firstName` but the template accesses `vm.first_name`, the render silently produces an empty value. Both sides must use exactly the same field names and types.
 
 ---
 
@@ -286,11 +290,8 @@ PersonDetailModel vm = peopleService.personDetailModel(id);   // generated recor
 PersonEditModel body                                           // generated record, bound from form POST
 ```
 
-The redirect on `MainController` also uses the generated constant:
-
-```java
-return "redirect:" + HonoWebApiSharedConsts.HonoWebApiConsts.PAGE;   // "/page"
-```
+(There is no `/` controller any more — Spring serves the static shell `static/index.html` as the
+welcome page. `DELETE /delete` responds with `HX-Redirect: /` to send the browser back to it.)
 
 ### In TypeScript Templates
 
@@ -349,21 +350,21 @@ target/generated-sources/tsjava/
 └── PersonEditModel.java               (record)
         │
         ▼
-PagesController.java
-  @GetMapping(HonoWebApiConsts.PERSON_DETAILS)    ← generated constant
+PersonUIController.java
+  @GetMapping("/uiroute/{name}")
   PersonDetailModel vm = service.personDetailModel(id)  ← generated record
-  renderer.render("personDetails", vm)
+  return new UiResponse("PersonDetails", vm)
         │
-        │  JSON serialization (Jackson)
+        │  JSON serialization (Jackson 3) → { "route": "PersonDetails", "vm": {...} }
         ▼
-GraalVM Context
-  render("personDetails", jsonString)
+browser — hono htmx 4 extension (htmx_after_request)
+  { route, vm } = JSON.parse(ctx.text)
+  ctx.text = render("PersonDetails", vm)
         │
-        │  JSON.parse(jsonString)
         ▼
-persondetails.tsx
+persondetails.ts
   import type {PersonDetailModel} from "./generated/types/vm-types"  ← same TS source
-  function PersonDetails({vm}: {vm: PersonDetailModel}) { ... }
+  export const PersonDetails = (vm: PersonDetailModel): HtmlResult => html`...`
 ```
 
 The URL constants flow in the opposite direction for link generation:

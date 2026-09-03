@@ -41,3 +41,5 @@ build/
 /node_modules/
 /localonly/
 /src/main/java/org/svenehrke/demo/inbound/web/generated/
+# esbuild output — build artifact, same principle as generated/types/
+/src/main/resources/static/js/hono/

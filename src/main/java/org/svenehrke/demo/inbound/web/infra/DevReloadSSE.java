@@ -1,4 +1,4 @@
-package org.svenehrke.demo.inbound.web.infra.js;
+package org.svenehrke.demo.inbound.web.infra;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

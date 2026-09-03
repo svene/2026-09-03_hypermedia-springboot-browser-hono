@@ -1,29 +1,21 @@
 package org.svenehrke.demo.inbound.web;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.svenehrke.demo.core.PeopleService;
-import org.svenehrke.demo.inbound.web.infra.js.JsxRenderer;
 
 import static org.svenehrke.demo.inbound.web.JTSPersonRouteName.*;
 
 @RestController
-@RequestMapping(produces = MediaType.TEXT_HTML_VALUE)
+@RequestMapping(produces = MediaType.APPLICATION_JSON_VALUE)
 public class PersonUIController {
 
 	private final PeopleService peopleService;
-	private final JsxRenderer renderer;
 
-	@Value("${spring.profiles.active:}")
-	private String activeProfile;
-	// TODO: model.addAttribute("devMode", activeProfile.contains("dev"));
-
-	public PersonUIController(PeopleService peopleService, JsxRenderer renderer) {
+	public PersonUIController(PeopleService peopleService) {
 		this.peopleService = peopleService;
-		this.renderer = renderer;
 	}
 
 	/**
@@ -31,9 +23,12 @@ public class PersonUIController {
 	 * different or additional parameters — like {@link #personTable} below — gets its own dedicated
 	 * mapping instead of growing this method's signature; Spring MVC matches the literal path first,
 	 * so the two coexist without ambiguity.
+	 * <p>
+	 * Returns the {@code {route, vm}} envelope as JSON; the browser-side {@code hono} htmx extension
+	 * runs the hono template to produce the HTML fragment htmx swaps in.
 	 */
 	@GetMapping("/uiroute/{name}") // Java-HONO
-	public String uiroute(@PathVariable String name, @RequestParam(name = "id", required = false) Integer id) {
+	public UiResponse uiroute(@PathVariable String name, @RequestParam(name = "id", required = false) Integer id) {
 		JTSPersonRouteName routeName;
 		try {
 			routeName = valueOf(name);
@@ -49,12 +44,12 @@ public class PersonUIController {
 			default -> throw new IllegalStateException(
 				routeName + " is served by its own dedicated endpoint, not " + getClass().getSimpleName() + "#uiroute");
 		};
-		return renderer.render(routeName, vm);
+		return new UiResponse(routeName.name(), vm);
 	}
 
 	@GetMapping("/uiroute/PersonTable") // Java-HONO
-	public String personTable(@RequestParam(name = "search", required = false) String search) {
-		return renderer.render(PersonTable, peopleService.peopleForSearch(search));
+	public UiResponse personTable(@RequestParam(name = "search", required = false) String search) {
+		return new UiResponse(PersonTable.name(), peopleService.peopleForSearch(search));
 	}
 
 }

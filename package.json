@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/main/java/org/svenehrke/demo/inbound/web/render.ts --bundle --platform=neutral --format=cjs --outfile=target/classes/graaljs/ssr.js",
+    "build": "esbuild src/main/java/org/svenehrke/demo/inbound/web/hx-hono.ts --bundle --platform=browser --format=iife --outfile=src/main/resources/static/js/hono/hx-hono.js",
+    "build:prod": "npm run build -- --minify",
     "watch": "npx bun watch.ts"
   },
   "dependencies": {

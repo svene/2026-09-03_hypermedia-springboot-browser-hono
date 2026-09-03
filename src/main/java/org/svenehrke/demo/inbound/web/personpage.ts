@@ -1,11 +1,14 @@
 import {html} from "hono/html";
-import {Layout} from "./layout";
 import {PersonPageModel} from "./generated/types/vm-types";
 import {PersonTable} from "./persontable";
 import {personRoutes} from "./routes";
 import {HtmlResult} from "./route-types";
 
-export const Page = (vm: PersonPageModel): HtmlResult => Layout(html`
+/**
+ * The `.container` markup only — the `<html>` / `<head>` / hero shell now lives in
+ * the hand-written `src/main/resources/static/index.html`, served at `/`.
+ */
+export const Page = (vm: PersonPageModel): HtmlResult => html`
 	<div class="container mt-1">
 
 		<div class="p-1 mt-1 area-border" style="min-height: 500px">
@@ -27,4 +30,4 @@ export const Page = (vm: PersonPageModel): HtmlResult => Layout(html`
 		</div>
 
 	</div>
-`);
+`;

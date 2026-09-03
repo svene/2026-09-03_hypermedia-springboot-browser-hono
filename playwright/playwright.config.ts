@@ -70,19 +70,13 @@ export default defineConfig({
     // },
   ],
 
-  /* Start a fresh Spring Boot instance before every test run so the
-     in-memory HSQLDB is always re-seeded from scratch.
-     reuseExistingServer: false kills any running instance first. */
-  /* Start a fresh Spring Boot instance before every test run so the
-     in-memory HSQLDB is always re-seeded from scratch.
-     reuseExistingServer: false kills any running instance first.
-     GraalVM is required for the JS/JSX polyglot engine. */
   /* Build and start a fresh Spring Boot instance before every test run so the
      in-memory HSQLDB is always re-seeded from scratch.
      reuseExistingServer: false kills any running instance first.
-     GraalVM is required for the JS/JSX polyglot engine. */
+     `npm run build` emits the browser bundle (static/js/hono/hx-hono.js) the shell
+     needs; the hono templates run in the browser now, so a plain JDK 21+ is enough. */
   webServer: {
-    command: `cd .. && npm run build && JAVA_HOME=${process.env.HOME}/.sdkman/candidates/java/25.0.2-graal mvn package -q -DskipTests && ${process.env.HOME}/.sdkman/candidates/java/25.0.2-graal/bin/java -jar target/hda-springboot-graalvm-jsx-demo-1.0-SNAPSHOT.jar`,
+    command: `cd .. && npm run build && mvn package -q -DskipTests && java -jar target/hda-springboot-browser-hono-1.0-SNAPSHOT.jar`,
     url: 'http://localhost:8080',
     reuseExistingServer: false,
     timeout: 120_000,
