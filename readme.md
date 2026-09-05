@@ -9,7 +9,6 @@ Spring Boot / hono demo:
   bundled to `static/js/hono/hx-hono.js`) intercepts every `/uiroute/*` response,
   runs the matching hono `html` template on the `vm`, and hands the fragment to htmx
   for the normal swap.
-- **No GraalVM.** No Polyglot, no `Engine`/`Context` pool, no GraalVM JDK.
 
 First paint is a hand-written static shell (`src/main/resources/static/index.html`)
 served at `/`; its `#app` div does `hx-get="/uiroute/Page" hx-trigger="load"`.
