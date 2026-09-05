@@ -12,7 +12,6 @@ browser** by hono/html templates, not on the server.
   bundled by esbuild into a single browser IIFE `hx-hono.js`.
 - **htmx 4 + hyperscript** — browser-side partial updates, plus the `hono` extension that runs
   the templates.
-- **No GraalVM.** No Polyglot, no `Engine`, no `Context` pool, no GraalVM JDK.
 
 The templates are plain functions — `(vm: SomeModel): HtmlResult => html`…`` — not JSX.
 `String(...)` on the result yields the HTML. No `hono/jsx`, no `renderToString`.
@@ -173,7 +172,7 @@ the browser.
 
 ---
 
-## Java → TS generation (Java is the source of truth) — unchanged
+## Java → TS generation (Java is the source of truth)
 
 Two `process-classes`-phase Maven plugins keep the TS side in sync; both outputs are git-ignored and
 rebuilt on every `mvn package`.
@@ -191,7 +190,7 @@ So: add a route → add the `JTSPersonRouteName` enum value, wire `PersonUIContr
 
 ---
 
-## htmx / hyperscript choreography — unchanged
+## htmx / hyperscript choreography
 
 - `hx-get` / `hx-put` / `hx-delete` on elements → partial swaps.
 - Hyperscript `_="…"` attributes → client-side DOM events, no JS files.
@@ -236,7 +235,7 @@ Playwright is unaffected (fresh context per run).
 
 ---
 
-## Persistence — unchanged
+## Persistence
 
 - **HSQLDB** in-memory, **Flyway** migration `V1__create_person_table.sql`
   (`spring.sql.init.mode=never` — schema is Flyway's job).
@@ -250,7 +249,7 @@ Playwright is unaffected (fresh context per run).
 
 | Decision | Rationale |
 |---|---|
-| hono `html` tagged templates (not JSX), run in the browser | Plain functions, no JSX toolchain, `String()` = HTML; keeps GraalVM out of the JVM entirely |
+| hono `html` tagged templates (not JSX), run in the browser | Plain functions, no JSX toolchain, `String()` = HTML; nothing to execute inside the JVM |
 | `/uiroute/*` returns the `{route, vm}` envelope, not HTML | The route name travels with the data — the extension needs no extra header, no per-element attribute; the URL stays the only place routes are named |
 | One bundled `hx-hono.js` (extension + render together) | No global to share, single consumer |
 | `hono` extension overrides `Accept` to `application/json` | htmx 4 hard-codes `text/html`; Spring returns 406 from content negotiation before the handler runs |

@@ -6,10 +6,6 @@ currently this is WIP. More notes written down than real documentation
 
 ### Generate TS from Java (VM types)
 
-> History: an earlier version generated Java *from* TS (`javagen/generate-java-from-hono.ts`).
-> That direction was reversed — Java is now the source of truth and the
-> `cz.habarta.typescript-generator` Maven plugin generates the TS. The `javagen/` folder is gone.
-
 - View-model types (`PersonPageModel`, `PersonTableModel`, `PersonDetailModel`, ...) are hand-written
   Java records/classes under `src/main/java/org/svenehrke/demo/inbound/web/`, and are the single
   source of truth.
@@ -46,7 +42,7 @@ currently this is WIP. More notes written down than real documentation
 - ... which runs:\
 `esbuild src/main/java/org/svenehrke/demo/inbound/web/hx-hono.ts --bundle --platform=browser --format=iife --outfile=src/main/resources/static/js/hono/hx-hono.js`
 - A single browser IIFE (`static/js/hono/hx-hono.js`, git-ignored) is produced from the `.ts` files
-  and served at `/js/hono/hx-hono.js`. It is **not** run in the JVM — there is no GraalVM anymore.
+  and served at `/js/hono/hx-hono.js`. It runs entirely in the browser, not in the JVM.
 - **`hx-hono.ts`** is the esbuild entry: it imports the local `render` and calls
   `htmx.registerExtension("hono", …)` with two hooks —
   `htmx_config_request` (force `Accept: application/json, text/html;q=0.9` so Spring's content
@@ -85,7 +81,7 @@ export function render(route: string, vm: unknown): string {
   the Maven build regenerates it. So the release flow is
   `npm run build:prod && mvn package -DskipTests`; the `Dockerfile`'s frontend stage runs
   `build:prod`.
-- Plain **JDK 21+** is enough — no GraalVM JDK.
+- Plain **JDK 21+** is enough.
 
 ### Live reload for the browser
 During development the browser should automatically refresh when one of the .ts files is changed.
@@ -113,24 +109,3 @@ the classpath from triggering a full JVM restart.
 ⚠ Browsers HTTP-cache `hx-hono.js` aggressively. After a manual `npm run build`, a plain refresh may
 still serve the stale script — hard-reload (Ctrl+Shift+R). Playwright is unaffected (fresh context
 per run).
-
-## 2026-07-26
-
-generation Java -> TS (pom:xml)
-- *Model.java,*VM.java -> vm-types.d.ts (interfaces)
-- JTSPersonRouteName -> vm-types.d.ts (union type)
-- JTSPersonEventName -> vm-types.d.ts (union type)
-
-PersonUIController uses
-- JTSPersonRouteName for dispatching to TS rendering
-- *Model to create VMs for TS side
-
-PersonActionController uses
-- JTSPersonEventName to send HTTP-response events
-
-TS-components use
-- vm-types/*Model for VMs
-- vm-types/JTSPersonEventName to send events inside the UI
-
-TS-routing (routes.ts) uses
-- vm-types/JTSPersonRouteName for route definitions
