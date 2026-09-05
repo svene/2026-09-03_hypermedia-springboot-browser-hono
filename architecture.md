@@ -49,7 +49,7 @@ project-root/
 │   ├── db/migration/V1__create_person_table.sql   (Flyway)
 │   └── static/
 │       ├── index.html              # the static shell served at /
-│       ├── css/bulma.min.css, js/htmx.org/4.0.0, js/hyperscript.org/0.9.93, js/alpinejs/3.16.3, main.js, dev.js
+│       ├── css/bulma/1.0.4/bulma.min.css, js/htmx.org/4.0.0, js/hyperscript.org/0.9.93, js/alpinejs/3.16.3, main.js, dev.js
 │       └── js/hono/hx-hono.js      # esbuild output — git-ignored build artifact
 ```
 
