@@ -76,7 +76,7 @@ export default defineConfig({
      `npm run build` emits the browser bundle (static/js/hono/hx-hono.js) the shell
      needs; the hono templates run in the browser now, so a plain JDK 21+ is enough. */
   webServer: {
-    command: `cd .. && npm run build && mvn package -q -DskipTests && java -jar target/hda-springboot-browser-hono-1.0-SNAPSHOT.jar`,
+    command: `cd .. && npm run build && mvn package -q -DskipTests && java -jar target/hypermedia-springboot-browser-hono-1.0-SNAPSHOT.jar`,
     url: 'http://localhost:8080',
     reuseExistingServer: false,
     timeout: 120_000,

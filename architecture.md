@@ -1,8 +1,8 @@
-# Architecture: Spring Boot + browser-side hono/html HDA demo
+# Architecture: Spring Boot + browser-side hono/html Hypermedia demo
 
 ## Overview
 
-A **Hypermedia-Driven Application (HDA)**: the browser swaps in HTML fragments with htmx —
+A **Hypermedia-Driven Application**: the browser swaps in HTML fragments with htmx —
 no SPA, no virtual DOM. The twist in this variant: the HTML fragments are produced **in the
 browser** by hono/html templates, not on the server.
 

@@ -1,4 +1,4 @@
-# Spring Boot + browser-side hono/html HDA Demo
+# Spring Boot + browser-side hono/html Hypermedia Demo
 
 Hypermedia-Driven Application. This is the **browser-rendering** variant of the
 Spring Boot / hono demo:
