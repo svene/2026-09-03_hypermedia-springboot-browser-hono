@@ -24,7 +24,7 @@ The templates are plain functions — `(vm: SomeModel): HtmlResult => html`…``
 project-root/
 ├── pom.xml                    # Spring Boot 4.0.3, plain JDK 21, typescript-generator, gmavenplus
 ├── package.json               # esbuild + hono (only); build / build:prod scripts
-├── tsconfig.json              # { "strict": true }  — no jsx settings
+├── tsconfig.json              # strict, moduleResolution "bundler" (Hono 5) — no jsx settings
 ├── watch.ts                   # Bun watcher: re-bundles hx-hono.js on any .ts change under src/main/java
 ├── Dockerfile                 # 3-stage: esbuild build:prod → mvn package → eclipse-temurin:21-jre
 ├── src/main/java/org/svenehrke/demo/

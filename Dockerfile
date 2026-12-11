@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 ##### Stage 1: Build the browser bundle (esbuild -> hx-hono.js, minified) #####
-FROM node:20-alpine AS frontend-build
+FROM node:22-alpine AS frontend-build
 WORKDIR /app
 
 COPY package.json package-lock.json* ./
